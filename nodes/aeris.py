@@ -35,7 +35,7 @@ class Controller(udi_interface.Node):
         self.Notices = Custom(polyglot, 'notices')
         self.Parameters = Custom(polyglot, 'customparams')
 
-        self.q = query.queries(self.poly)
+        self.q = query.queries(self.poly, self.Notices)
 
         self.poly.subscribe(self.poly.CONFIG, self.configHandler)
         self.poly.subscribe(self.poly.CUSTOMPARAMS, self.parameterHandler)

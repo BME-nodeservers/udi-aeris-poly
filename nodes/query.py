@@ -221,7 +221,8 @@ class WeatherData:
 
 
 class queries(object):
-    def __init__(self, polyglot):
+    def __init__(self, polyglot, notices=None):
+        self.notices = notices
         self.poly = polyglot
 
         # initialize properties
@@ -265,13 +266,26 @@ class queries(object):
 
         try:
             c = requests.get(request)
-            jdata = c.json()
-            c.close()
-            LOGGER.debug(jdata)
-        except:
+            try:
+                jdata = None if c.status_code == 429 else c.json()
+            finally:
+                c.close()
+        except (requests.exceptions.RequestException, ValueError):
             LOGGER.error('HTTP request failed for api.aerisapi.com')
-            jdata = None
+            return None
 
+        error = jdata.get('error') if isinstance(jdata, dict) else None
+        code = error.get('code') if isinstance(error, dict) else None
+        if c.status_code == 429 or code in ('maxhits', 'maxhits_daily', 'maxhits_min'):
+            if self.notices is not None and 'query_limit' not in self.notices:
+                self.notices['query_limit'] = 'AERIS query limit exceeded. Check your plan and polling intervals.'
+            return None
+
+        if (self.notices is not None and 'query_limit' in self.notices
+                and isinstance(jdata, dict) and jdata.get('success') is True):
+            self.notices.delete('query_limit')
+
+        LOGGER.debug(jdata)
         return jdata
 
     def query_conditions(self, address, units, force):
